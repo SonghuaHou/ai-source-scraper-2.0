@@ -22,16 +22,24 @@ const generated = (kind) =>
 const wrap = (...parts) => `(function () {\n  'use strict';\n\n${parts.join('\n\n')}\n})();\n`;
 
 const userscriptMeta = `// ==UserScript==
-// @name         AI Source Scraper (Claude / Gemini / ChatGPT / DeepSeek)
+// @name         AI Source Scraper (Claude / Gemini / ChatGPT / DeepSeek / Doubao / Qianwen / Yuanbao / Z.ai)
 // @namespace    janna.dmi26.ai-source-scraper
 // @version      ${version}
-// @description  Capture the full AI answer, every visible citation and source metadata across Claude, Gemini, ChatGPT and DeepSeek — with run metadata, extraction status and CSV/JSON export. DMI26 "Agentic AI on the Web".
+// @description  Capture the full AI answer, every visible citation and source metadata across Claude, Gemini, ChatGPT, DeepSeek, Doubao, Qianwen, Yuanbao and Z.ai — with run metadata, extraction status and CSV/JSON export. DMI26 "Agentic AI on the Web".
 // @match        https://claude.ai/*
 // @match        https://gemini.google.com/*
 // @match        https://chatgpt.com/*
 // @match        https://chat.openai.com/*
 // @match        https://chat.deepseek.com/*
-// @grant        none
+// @match        https://www.doubao.com/*
+// @match        https://doubao.com/*
+// @match        https://www.qianwen.com/*
+// @match        https://qianwen.com/*
+// @match        https://yuanbao.tencent.com/*
+// @match        https://chat.z.ai/*
+// @match        https://zchat.z.ai/*
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -48,7 +56,8 @@ const bufferedHeader = `/* AI Source Scraper v${version} — console BUFFERED bu
    3. Download: aiSourceScraper.csv()  aiSourceScraper.json()  aiSourceScraper.reportFile()
    4. Inspect:  aiSourceScraper.status()  aiSourceScraper.last  aiSourceScraper.runs()
    5. Reset:    aiSourceScraper.clear()
-   Supported: claude.ai, gemini.google.com, chatgpt.com / chat.openai.com, chat.deepseek.com.
+   Supported: claude.ai, gemini.google.com, chatgpt.com / chat.openai.com, chat.deepseek.com,
+   doubao.com, qianwen.com, yuanbao.tencent.com, chat.z.ai / zchat.z.ai.
    The buffer persists in localStorage; an accidental reload keeps the session.
    --------------------------------------------------------------------------------- */
 

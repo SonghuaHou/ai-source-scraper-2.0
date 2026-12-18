@@ -1,4 +1,4 @@
-/* AI Source Scraper v1.8.1 — console ONE-SHOT build
+/* AI Source Scraper v2.1.0 — console ONE-SHOT build
    ---------------------------------------------------------------------------------
    Paste into the DevTools console with the answer and its source panel open.
    It scans once and downloads CSV + JSON + a verification report for that run.
@@ -30,7 +30,7 @@
 var AISC = (function () {
   'use strict';
 
-  var VERSION = '1.8.1';
+  var VERSION = '2.1.0';
 
   /* ---------------------------------------------------------------- config */
 
@@ -109,6 +109,107 @@ var AISC = (function () {
       evidence: [/\bSources\b/i, /Search/i],
       panelHints: ['sources'],
       internalHosts: ['gemini.google.com']
+    },
+
+    doubao: {
+      id: 'doubao',
+      label: 'Doubao',
+      hosts: ['www.doubao.com', 'doubao.com'],
+      answers: ['[data-testid="message_text_content"]', '.container-qX9Csx.md-box-root'],
+      answerExclude: ['[data-testid="chat_input_input"]'],
+      messages: ['[data-container-type="block-v2"]', '.container-qX9Csx.md-box-root'],
+      marks: ['[data-message-reference="search"][data-copy-href]'],
+      markAttrs: [{
+        selector: '[data-message-reference="search"][data-copy-href]',
+        urlAttr: 'data-copy-href',
+        labelAttr: 'data-copy-label'
+      }],
+      evidence: [
+        /搜索\s*\d+\s*个关键词[，,]?\s*参考\s*\d+\s*篇资料/,
+        /参考\s*\d+\s*篇资料/
+      ],
+      panelHints: ['搜索结果', '参考', '来源'],
+      panels: ['[data-plugin-identifier*="search_query_result_block"]'],
+      panelLinks: ['a[data-thinking-box-tool-call]'],
+      internalHosts: ['doubao.com', 'byteimg.com', 'bytedance.com']
+    },
+
+    qianwen: {
+      id: 'qianwen',
+      label: 'Qianwen',
+      hosts: ['www.qianwen.com', 'qianwen.com'],
+      answers: ['#qk-markdown-react', '.qk-markdown'],
+      answerExclude: [],
+      messages: ['.message-card-j_n6rq', '.chat-answers-card-wrap'],
+      marks: ['[data-index][class*="text-badge"]'],
+      markAttrs: [{
+        selector: '[data-index][class*="text-badge"]',
+        indexAttr: 'data-index'
+      }],
+      evidence: [
+        /已完成分析[，,]?\s*参考了[“"][^”"]+[”"]等\s*\d+\s*篇资料/,
+        /参考了[“"][^”"]+[”"]等\s*\d+\s*篇资料/
+      ],
+      panelHints: ['参考来源', '来源'],
+      panels: ['#qianwen-layout-right-panel', '.deep-think-source-tyxrYL'],
+      dataSources: [{
+        selector: '[data-click-extra]',
+        jsonAttr: 'data-click-extra',
+        urlField: 'url',
+        titleField: 'title',
+        hostField: 'hostname'
+      }],
+      internalHosts: ['qianwen.com', 'aliyun.com', 'taobao.com', 'zimgs.cn']
+    },
+
+    yuanbao: {
+      id: 'yuanbao',
+      label: 'Yuanbao',
+      hosts: ['yuanbao.tencent.com'],
+      answers: ['.hyc-content-md-done', '.hyc-common-markdown'],
+      answerExclude: [],
+      messages: ['.hyc-content-md-done', '[class*="agent-dialogue"]'],
+      marks: ['.hyc-common-markdown__ref-list__trigger[data-idx-list]'],
+      markAttrs: [{
+        selector: '.hyc-common-markdown__ref-list__trigger[data-idx-list]',
+        indexAttr: 'data-idx-list',
+        split: ',',
+        labelSelector: '.hyc-common-markdown__ref-list__item__name'
+      }],
+      evidence: [
+        /已搜索\s*\d+\s*次资料/,
+        /引用来源[（(]\s*\d+\s*[)）]/,
+        /已处理/
+      ],
+      panelHints: ['引用来源', '来源'],
+      panels: ['#chatReferenceList', '.agent-dialogue-references'],
+      dataSources: [{
+        selector: '.hyc-common-markdown__ref_card[data-url]',
+        urlAttr: 'data-url',
+        titleSelector: '.hyc-common-markdown__ref_card-title',
+        descSelector: '.hyc-common-markdown__ref_card-desc',
+        markerAttr: 'data-idx'
+      }],
+      internalHosts: ['yuanbao.tencent.com', 'tencent.com', 'myqcloud.com', 'hunyuan.tencent.com']
+    },
+
+    zai: {
+      id: 'zai',
+      label: 'Z.ai',
+      hosts: ['chat.z.ai', 'zchat.z.ai', 'z.ai'],
+      answers: ['#response-content-container .chat-markdown', '.chat-markdown[data-quote-region]'],
+      answerExclude: [],
+      messages: ['.chat-assistant', '#response-content-container'],
+      marks: ['a.chat-md-link-web'],
+      evidence: [
+        /已查阅\s*\d+\s*项/,
+        /查阅\s*\d+\s*项/,
+        /来源/
+      ],
+      panelHints: ['来源', '网页'],
+      panels: ['section[data-overview-section="sources"]'],
+      panelLinks: ['a[href^="http"]'],
+      internalHosts: ['z.ai', 'chatglm.cn', 'z-cdn.chatglm.cn']
     }
   };
 
@@ -308,8 +409,28 @@ var AISC = (function () {
     return answerRoot.parentElement || answerRoot;
   }
 
-  function findContainers(doc, win) {
-    var cfg = null;
+  function findPanelRoots(doc, cfg) {
+    var out = [];
+    (cfg && cfg.panels || []).forEach(function (sel) {
+      try {
+        Array.prototype.forEach.call(doc.querySelectorAll(sel), function (n) {
+          if (out.indexOf(n) < 0) out.push(n);
+        });
+      } catch (e) { /* invalid selector on this page */ }
+    });
+    return out;
+  }
+
+  function findContainers(doc, win, cfg) {
+    var panels = findPanelRoots(doc, cfg);
+    if (panels.length) {
+      var seen = [];
+      panels.forEach(function (p) {
+        var sc = scrollerOf(p, win);
+        if (sc && seen.indexOf(sc) < 0) seen.push(sc);
+      });
+      return seen;
+    }
     var anchors = Array.prototype.slice.call(doc.querySelectorAll('a[href^="http"]'));
     var counts = new Map();
     anchors.forEach(function (a) {
@@ -499,6 +620,66 @@ var AISC = (function () {
     });
   }
 
+  // Panel-specific harvesting. When a registry entry declares panelLinks we
+  // only read those anchors from the panel, avoiding sidebar/navigation noise.
+  function harvestPanel(map, root, ctx) {
+    if (!root) return;
+    var sels = ctx.cfg.panelLinks || [];
+    if (!sels.length) { harvestInto(map, root, ctx); return; }
+    sels.forEach(function (sel) {
+      try {
+        Array.prototype.forEach.call(root.querySelectorAll(sel), function (a) {
+          if (!a.getAttribute('href')) return;
+          var url = resolveUrl(a.getAttribute('href'), ctx.base);
+          if (!url || !isExternalUrl(url, ctx.cfg)) return;
+          var rec = cardRecord(rowOf(a, ctx.doc), a, ctx);
+          if (rec) addSource(map, rec, ctx);
+        });
+      } catch (e) { /* invalid selector on this page */ }
+    });
+  }
+
+  // Panels that expose source metadata in attributes instead of anchors
+  // (Qianwen JSON, Yuanbao data-url) are harvested here.
+  function collectDataSources(map, ctx, panelRoots) {
+    var configs = ctx.cfg.dataSources || [];
+    if (!configs.length) return;
+    var roots = panelRoots && panelRoots.length ? panelRoots : [ctx.doc];
+    configs.forEach(function (conf) {
+      roots.forEach(function (root) {
+        var nodes = [];
+        try { nodes = Array.prototype.slice.call(root.querySelectorAll(conf.selector)); } catch (e) { return; }
+        nodes.forEach(function (el) {
+          var data = {};
+          if (conf.jsonAttr) {
+            try { data = JSON.parse(el.getAttribute(conf.jsonAttr) || '{}') || {}; } catch (e) { data = {}; }
+          }
+          var rawUrl = conf.urlAttr ? el.getAttribute(conf.urlAttr) : (data[conf.urlField || 'url'] || '');
+          var url = resolveUrl(rawUrl, ctx.base);
+          if (!url || !isExternalUrl(url, ctx.cfg)) return;
+          var hostname = normalizeHost(new URL(url).hostname);
+          var title = conf.titleAttr ? (el.getAttribute(conf.titleAttr) || '')
+            : conf.titleSelector ? textOf(el.querySelector(conf.titleSelector), ctx.win)
+              : (data[conf.titleField || 'title'] || '');
+          var description = conf.descSelector ? textOf(el.querySelector(conf.descSelector), ctx.win) : '';
+          var rec = newSource({
+            url: url,
+            clean_url: cleanUrl(url),
+            hostname: hostname,
+            domain: registrableDomain(hostname),
+            title: truncate(title, 300),
+            description: truncate(description, 800),
+            favicon: faviconOf(el),
+            source_origin: 'panel',
+            extraction_method: 'data_attr',
+            markerNum: conf.markerAttr ? parseInt(el.getAttribute(conf.markerAttr), 10) : null
+          });
+          addSource(map, rec, ctx);
+        });
+      });
+    });
+  }
+
   // Fallback for panels whose cards are not <a> elements (div + click handler).
   function collectTextCards(root, win, ctx) {
     var candidates = [];
@@ -571,11 +752,14 @@ var AISC = (function () {
   function collectMarkers(answerRoot, ctx) {
     if (!answerRoot) return [];
     var nodes = [];
-    (ctx.cfg.marks || []).forEach(function (sel) {
+    var attrConfigs = ctx.cfg.markAttrs || [];
+    function addNodes(sel) {
       try {
         Array.prototype.forEach.call(answerRoot.querySelectorAll(sel), function (n) { nodes.push(n); });
       } catch (e) { /* invalid selector on this page */ }
-    });
+    }
+    (ctx.cfg.marks || []).forEach(addNodes);
+    attrConfigs.forEach(function (c) { addNodes(c.selector); });
     // The same node can come back from several selectors: de-duplicate first.
     var uniqueNodes = [];
     nodes.forEach(function (n) { if (uniqueNodes.indexOf(n) < 0) uniqueNodes.push(n); });
@@ -590,6 +774,35 @@ var AISC = (function () {
     var entries = [];
     nodes.forEach(function (n) {
       var txt = textOf(n, ctx.win).trim();
+      var conf = null;
+      attrConfigs.some(function (c) {
+        try { if (n.matches(c.selector)) { conf = c; return true; } } catch (e) { /* ignore */ }
+        return false;
+      });
+      if (conf && (conf.urlAttr || conf.indexAttr)) {
+        var url = conf.urlAttr ? resolveUrl(n.getAttribute(conf.urlAttr), ctx.base) : '';
+        if (url && !isExternalUrl(url, ctx.cfg)) url = '';
+        var label = '';
+        if (conf.labelAttr) label = n.getAttribute(conf.labelAttr) || '';
+        if (!label && conf.labelSelector) {
+          var labelEl = n.querySelector(conf.labelSelector);
+          label = labelEl ? textOf(labelEl, ctx.win) : '';
+        }
+        label = truncate(label || txt || (url ? normalizeHost(new URL(url).hostname) : ''), 60);
+        var made = 0;
+        if (conf.indexAttr) {
+          var raw = n.getAttribute(conf.indexAttr) || '';
+          var parts = conf.split ? String(raw).split(conf.split) : [String(raw)];
+          parts.forEach(function (p) {
+            var num = parseInt(String(p).trim(), 10);
+            if (isNaN(num)) return;
+            made += 1;
+            entries.push({ node: n, num: num, url: url, label: label || String(num), key: url ? keyOf(url) : '' });
+          });
+        }
+        if (!made) entries.push({ node: n, num: null, url: url, label: label, key: url ? keyOf(url) : '' });
+        return;
+      }
       var num = null;
       var m = txt.match(/^[\[\(]?\s*(\d{1,3})\s*[\]\)]?\.?$/);
       if (m) num = parseInt(m[1], 10);
@@ -644,7 +857,14 @@ var AISC = (function () {
     // Numeric-only markers (DeepSeek in some layouts) resolve against the
     // panel's display order: marker N -> the Nth visible card.
     pendingNumeric.forEach(function (m) {
-      var target = sources.filter(function (s) { return s.panel_rank === m.num; })[0];
+      var labelled = sources.filter(function (s) {
+        if (!m.label || /^\d+$/.test(m.label)) return false;
+        var hay = String(s.title || '') + ' ' + String(s.hostname || '');
+        return hay.indexOf(m.label) >= 0;
+      })[0];
+      var target = sources.filter(function (s) { return s.markerNum === m.num; })[0] ||
+        labelled ||
+        sources.filter(function (s) { return s.panel_rank === m.num; })[0];
       if (!target) { m.unresolved = true; return; }
       var k = keyOf(target.clean_url || target.url);
       if (!byKey.has(k)) { order += 1; byKey.set(k, order); }
@@ -690,7 +910,9 @@ var AISC = (function () {
     var scopes = [];
     var scope = messageScope(answerRoot, ctx.cfg);
     if (scope) scopes.push(scope);
-    if (panelRoots && panelRoots.length) scopes.push(panelRoots[0]);
+    var panels = findPanelRoots(ctx.doc, ctx.cfg);
+    if (panels.length) scopes.push(panels[0]);
+    else if (panelRoots && panelRoots.length) scopes.push(panelRoots[0]);
     var found = '';
     scopes.forEach(function (s) {
       if (found) return;
@@ -827,7 +1049,7 @@ var AISC = (function () {
     });
     sources.forEach(function (s, i) { s.rank = i + 1; });
 
-    var panelRoots = findContainers(ctx.doc, ctx.win);
+    var panelRoots = findContainers(ctx.doc, ctx.win, ctx.cfg);
     var evidence = detectEvidence(ctx.doc, ctx, answerRoot, panelRoots);
     var st = statusFor(ctx, answerRoot, sources, info, evidence);
 
@@ -932,7 +1154,15 @@ var AISC = (function () {
     });
     var map = new Map();
     try {
-      harvestInto(map, doc, ctx);
+      var panels = findPanelRoots(doc, cfg);
+      if (panels.length) {
+        panels.forEach(function (p) { harvestPanel(map, p, ctx); });
+        if (a.root) harvestInto(map, a.root, ctx);
+        collectDataSources(map, ctx, panels);
+      } else {
+        harvestInto(map, doc, ctx);
+        collectDataSources(map, ctx, []);
+      }
       addTextFallback(map, ctx);
     } catch (e) { ctx.error = e; }
     var markers = [];
@@ -969,11 +1199,19 @@ var AISC = (function () {
     var map = new Map();
     if (opts.onProgress) opts.onProgress(0);
     try {
-      var containers = findContainers(doc, win);
+      var panels = findPanelRoots(doc, cfg);
+      var containers = findContainers(doc, win, cfg);
       for (var i = 0; i < containers.length; i++) {
         await autoScroll(containers[i], ctx, map, opts.onProgress);
       }
-      harvestInto(map, doc, ctx);
+      if (panels.length) {
+        panels.forEach(function (p) { harvestPanel(map, p, ctx); });
+        if (a.root) harvestInto(map, a.root, ctx);
+        collectDataSources(map, ctx, panels);
+      } else {
+        harvestInto(map, doc, ctx);
+        collectDataSources(map, ctx, []);
+      }
       addTextFallback(map, ctx);
     } catch (e) { ctx.error = e; }
     var markers = [];

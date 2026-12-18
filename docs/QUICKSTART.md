@@ -1,75 +1,96 @@
-# AI Source Scraper — Quick Start
+# Quick Start
 
-This guide covers the v1.8.1 userscript: it captures the full AI answer, every visible citation and source metadata on **Claude, Gemini, ChatGPT and DeepSeek**, records the run's methodological metadata, and exports CSV/JSON with a manual-verification view.
+This guide covers build **2.1.0** of the **AI Source Scraper 2.0** project line. The tool captures the displayed answer, citations and source metadata on Claude, Gemini, ChatGPT, DeepSeek, Doubao, Qianwen, Yuanbao and Z.ai. It exports CSV, JSON and a plain-text verification report.
 
-> This guide documents the **modified v1.8.1 build** in this repository, based on Janna Joceli Omena's original *AI Source Scraper* (upstream v1.7.0). See the [README](../README.md) for details and credits.
+This is an independent fork based on upstream v1.7.0. Fork versions are separate from upstream releases. See the [README](../README.md) for details and credits.
 
-## 1. Open an AI search response
+## 1. Install the extension
 
-Open a response that has searched the web, then open the platform's **Sources** / **Search Results** / **Activity** panel so the source list is visible. It does not need to be scrolled by hand — the scan scrolls it.
+Download the extension package from the [latest release](https://github.com/SonghuaHou/ai-source-scraper-2.0/releases/latest) and unzip it. Keep the whole `extension/` folder intact, including `storage-bridge.js`.
 
-On DeepSeek, make sure the **search toggle** (the globe icon) was on, otherwise there will be no citations to capture; the run will be recorded as `search_unavailable`, which is itself a useful condition.
+In Chrome, Edge or Brave:
 
-## 2. Set the run metadata
+1. Open `chrome://extensions`.
+2. Switch on **Developer mode**.
+3. Click **Load unpacked** and select the unzipped `extension/` folder.
 
-In the floating panel, in this order:
+In Firefox, open `about:debugging` → **This Firefox** → **Load Temporary Add-on** and select `manifest.json`.
+
+The floating panel appears bottom-right on every supported host. A Tampermonkey userscript and console builds are included as alternatives, but the unpacked extension is the recommended route.
+
+## 2. Prepare the page
+
+Open a response that searched the web, then open the platform's source panel.
+
+| Platform | What to open |
+|---|---|
+| Claude / Gemini / ChatGPT | **Sources** panel |
+| DeepSeek | **Search Results** panel; the search toggle must have been on |
+| Doubao | Click the **搜索 N 个关键词，参考 M 篇资料** line |
+| Qianwen | Click **N篇来源** to open **参考来源** |
+| Yuanbao | Click the source button labelled **源** to open **引用来源** |
+| Z.ai | Use the **来源** panel shown beside the answer |
+
+`chat.z.ai` and `zchat.z.ai` are the same platform. The panel does not need to be scrolled by hand; the scan scrolls it. All platforms require a logged-in session.
+
+## 3. Set run metadata
+
+In the floating panel, set:
 
 1. **Capture mode**: `Longitudinal` or `Comparative`
-2. **Label**: `{topic}_{prompt_id}_{thread_state}`, e.g. `medium_m1_warm`
-3. **Prompt ID**: `p0` / `m1` — filled from the label if left empty
-4. **Framing**: `Underspecified` / `Program` / `Anti-program` / `Ambiguous` / `Casual` / `Serious` / `Clinical`
-5. **Prompt**: `Isolated` / `Initial` / `Follow-up`
-6. **Search**: `AI search` / `Agentic AI search`
+2. **Label**: `{topic}_{prompt_id}_{thread_state}`, for example `medium_m1_warm`
+3. **Prompt ID**: `p0` or `m1`; filled from the label if left empty
+4. **Framing**: `Underspecified`, `Program`, `Anti-program`, `Ambiguous`, or **Custom…**
+5. **Prompt**: `Isolated`, `Initial` or `Follow-up`
+6. **Search**: `AI search` or `Agentic AI search`
 7. **Note**: optional fieldwork observation
 
-Platform, run number, capture time and page URL are captured automatically.
+Platform, run number, capture time and page URL are recorded automatically.
 
-## 3. Scan
+Choose **Framing > Custom…** to type your own value. In the extension it is saved in `chrome.storage.local` and appears on all supported platforms. In the userscript it is saved in Tampermonkey or Violentmonkey script storage. Console builds keep a per-site `localStorage` fallback. Custom values are written to `prompt_framing` as plain strings.
 
-Click **Scan response & sources**. The scraper:
+## 4. Scan
 
-- captures the last assistant answer verbatim (thinking panels excluded);
-- scrolls the source panel and harvests every card (title, URL, domain, snippet, favicon);
-- reads citation markers in the answer and maps them to sources (citation order, marker numbers);
-- appends the run to the session with an extraction status.
+Click **Scan response & sources**. The scanner:
 
-Watch the count climb and **let it finish**. Repeat for each prompt in the thread.
+- reads the last assistant answer as displayed;
+- scrolls the source panel and harvests every rendered card;
+- reads citation markers and maps them to sources;
+- appends one run to the session with an extraction status.
 
-### What the status means
+Let the scan finish before starting the next prompt.
 
-| status | meaning |
+| Status | Meaning |
 |---|---|
-| `ok` | sources were captured |
-| `no_visible_sources` | search ran ("Read N web pages") but nothing was rendered — open/reload the panel and rescan |
-| `search_unavailable` | no search trace and no sources — search was off or never ran (record this) |
-| `extraction_failed` | no assistant answer found, or the scan errored |
+| `ok` | Sources were captured |
+| `no_visible_sources` | Search evidence was found, but no source was rendered; open or reload the panel and rescan |
+| `search_unavailable` | No search evidence and no sources; record this as a condition |
+| `extraction_failed` | No assistant answer found, or the scan errored |
 
-## 4. Verify manually
+## 5. Verify
 
-Click **Verify**. The overlay shows the raw answer on the left and every extracted source on the right, with citation order, marker labels, extraction method, panel position and snippet. The check line reports:
+Click **Verify**. The overlay shows the raw answer on the left and every extracted source on the right. It reports:
 
-- markers found in the answer and any **unresolved** ones;
-- sources that were **panel-only** (consulted but not cited);
-- rows whose **URL was inferred** from a displayed domain (verify those).
+- markers found in the answer and any unresolved ones;
+- panel-only sources that were never cited;
+- rows whose URL was inferred from a displayed domain.
 
-**Download report (.txt)** saves this comparison as plain text for your notes. The same report is available from the console as `aiSourceScraper.report()`.
+**Download report (.txt)** saves the comparison for an appendix or lab notebook. The same report is available from the console as `aiSourceScraper.report()`.
 
-## 5. Export
+## 6. Export
 
-Use **CSV** or **JSON** in the panel; they export all runs in the session.
+Use **CSV** or **JSON** in the panel. Both export the whole session.
 
-- **CSV**: one row per source, run metadata repeated per row, plus a row for every run with zero sources (so statuses are never lost).
-- **JSON**: `{ run, response, sources }` per run, including the full answer text and citation markers.
+- **CSV** has one row per source, with run metadata repeated. Runs with zero sources still keep one row so the status survives.
+- **JSON** has `{ run, response, sources }` per run, including full answer text and citation markers.
 
-The session buffer (and the run counter) is kept in `localStorage` until you click **clear**, so an accidental reload does not lose the round.
+The session buffer and run counter are persisted until you click **clear**, so a reload does not lose the round.
 
-## Naming your captures
+## Capture labels
 
-`{topic}_{prompt_id}_{thread_state}`
+Use `{topic}_{prompt_id}_{thread_state}`.
 
 Examples: `medium_p0_cold`, `medium_p0_warm`, `dataviz_m1_cold`.
-
-`thread_state` maps from Prompt condition:
 
 | Prompt condition | `thread_state` |
 |---|---|
@@ -77,17 +98,38 @@ Examples: `medium_p0_cold`, `medium_p0_warm`, `dataviz_m1_cold`.
 | Initial | `cold` |
 | Follow-up | `warm` |
 
-A leading platform token or 8-digit date token is accepted and ignored during label parsing because platform and date are captured automatically (`deepseek_20261126_medium_m2_cold` → `topic=medium`, `prompt_id=m2`, `thread_state=cold`).
-
-## Troubleshooting
-
-- **0 sources:** the panel is closed or still rendering; open it, wait a second, rescan.
-- **`no_visible_sources` on a real answer:** the search trace was visible but the source list had not rendered — scroll or reopen the panel.
-- **`markers unresolved` in the checks:** a numbered citation had no matching panel card (the panel may be collapsed). Check the raw answer manually.
-- **`URL inferred` tag:** the card showed only a domain, not a link; verify the URL.
-- **Download blocked:** strict CSP can block Blob downloads; the CSV is copied to the clipboard and the text remains available via `aiSourceScraper.csv()`.
-- **Interface changed:** adjust the platform entry in `src/core.js` (`PLATFORMS`) and rebuild, or report it in the repository.
+A leading platform token or eight-digit date token is ignored during parsing because platform and date are captured automatically.
 
 ## Console workflow
 
-The repository also includes buffered and one-shot console builds. See the main [README](../README.md) for commands and file descriptions.
+The buffered console build is paste-once and scans repeatedly:
+
+```js
+grab('medium_p0_cold')
+
+grab({
+  session_label: 'medium_m1_warm',
+  prompt_id: 'm1',
+  prompt_framing: 'program',
+  capture_mode: 'comparative',
+  prompt_condition: 'follow_up',
+  search_condition: 'agentic_ai_search'
+})
+
+grab.csv()
+grab.json()
+grab.reportFile()
+grab.status()
+grab.clear()
+```
+
+The one-shot console build scans once and downloads CSV, JSON and the verification report immediately.
+
+## Troubleshooting
+
+- **0 sources.** The panel is closed or still rendering. Open it, wait, then rescan.
+- **`no_visible_sources`.** A search trace was visible but the source list had not rendered. Reopen or scroll the panel.
+- **Unresolved markers.** A marker had no matching source card. Check the raw answer manually.
+- **Inferred URL.** The card showed only a domain. Verify the URL.
+- **Download blocked.** A strict CSP may block Blob downloads. CSV is copied to the clipboard, and the text remains available through the console API.
+- **Interface changed.** Update the platform entry in `src/core.js` (`PLATFORMS`), rebuild and add a fixture.

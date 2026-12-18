@@ -327,6 +327,105 @@ test('no platform data leaks: thinking excluded, internal hosts denied', functio
   assert.strictEqual(run.sources[0].domain, 'bbc.co.uk');
 });
 
+/* ---------------------------------------------------------- new platforms */
+
+function doubaoFixture() {
+  return '<!doctype html><html><head><title>Doubao test</title></head><body>' +
+    '<div data-container-type="block-v2">' +
+    '<div data-testid="message_text_content">' +
+    '<p>搜索 2 个关键词，参考 2 篇资料</p>' +
+    '<p>Answer cites <span data-message-reference="search" data-copy-href="https://alpha.test/1" data-copy-label="Alpha">Alpha</span>.</p>' +
+    '</div></div>' +
+    '<div data-plugin-identifier="block_type:10025 | search_query_result_block.search_type:1">' +
+    '<a data-thinking-box-tool-call href="https://alpha.test/1">1. Alpha story</a>' +
+    '<a data-thinking-box-tool-call href="https://beta.test/2">2. Beta story</a>' +
+    '</div></body></html>';
+}
+
+function qianwenFixture() {
+  const cards = [
+    { url: 'https://cls.test/a', title: '财联社 morning brief', hostname: 'www.cls.test' },
+    { url: 'https://beta.test/b', title: 'Beta report', hostname: 'beta.test' }
+  ].map(c => '<div class="source-item-mqZd08" data-click-extra="' +
+    JSON.stringify(c).replace(/"/g, '&quot;') + '">' + c.title + '</div>').join('');
+  return '<!doctype html><html><head><title>Qianwen test</title></head><body>' +
+    '<div class="message-card-j_n6rq">' +
+    '<div class="mb-4">已完成分析，参考了“财联社”等2篇资料</div>' +
+    '<div id="qk-markdown-react"><p>News brief <span data-index="2" class="options-item-Yv7oFR text-badge-tZzg3k">财联社</span>.</p></div>' +
+    '</div>' +
+    '<div id="qianwen-layout-right-panel"><div class="deep-think-source-tyxrYL">' + cards + '</div></div>' +
+    '</body></html>';
+}
+
+function yuanbaoFixture() {
+  function card(idx, url, title) {
+    return '<li><div class="hyc-common-markdown__ref_card" data-idx="' + idx + '" data-url="' + url + '">' +
+      '<h4 class="hyc-common-markdown__ref_card-title">' + title + '</h4>' +
+      '<p class="hyc-common-markdown__ref_card-desc">' + title + ' description long enough to read.</p>' +
+      '</div></li>';
+  }
+  return '<!doctype html><html><head><title>Yuanbao test</title></head><body>' +
+    '<div class="hyc-content-md-done"><div class="hyc-common-markdown">' +
+    '<p>已搜索1次资料</p>' +
+    '<p>Answer cites <span class="hyc-common-markdown__ref-list__trigger" data-idx-list="1,2">' +
+    '<span class="hyc-common-markdown__ref-list__item__name">Alpha</span></span>.</p>' +
+    '</div></div>' +
+    '<div id="chatReferenceList"><ul>' +
+    card(1, 'https://alpha.test/1', 'Alpha story') +
+    card(2, 'https://beta.test/2', 'Beta story') +
+    '</ul></div></body></html>';
+}
+
+function zaiFixture() {
+  return '<!doctype html><html><head><title>Z.ai test</title></head><body>' +
+    '<div class="chat-assistant"><div id="response-content-container">' +
+    '<div class="chat-markdown" data-quote-region="assistant:test"><p>已查阅 2 项</p>' +
+    '<p>News <a class="chat-md-link-web" href="https://alpha.test/1">Alpha</a>.</p></div>' +
+    '</div></div>' +
+    '<section aria-label="来源" data-overview-section="sources">' +
+    '<a href="https://alpha.test/1">alpha.test Alpha story</a>' +
+    '<a href="https://beta.test/2">beta.test Beta story</a>' +
+    '</section></body></html>';
+}
+
+test('doubao: reference panel and inline citation chips', function () {
+  const run = collect(doubaoFixture(), { url: 'https://www.doubao.com/chat/abc' });
+  assert.strictEqual(run.run.platform, 'doubao');
+  assert.ok(run.run.search_evidence.indexOf('搜索 2 个关键词') >= 0);
+  assert.strictEqual(run.sources.length, 2);
+  assert.strictEqual(run.sources[0].cited_in_answer, 1);
+  assert.strictEqual(run.sources[0].marker_labels, 'Alpha');
+});
+
+test('qianwen: JSON source cards and source badges', function () {
+  const run = collect(qianwenFixture(), { url: 'https://www.qianwen.com/chat/abc' });
+  assert.strictEqual(run.run.platform, 'qianwen');
+  assert.ok(run.run.search_evidence.indexOf('参考了') >= 0);
+  assert.strictEqual(run.sources.length, 2);
+  const cited = run.sources.filter(s => s.cited_in_answer);
+  assert.strictEqual(cited.length, 1);
+  assert.ok(cited[0].title.indexOf('财联社') >= 0);
+});
+
+test('yuanbao: data-url cards and grouped numeric markers', function () {
+  const run = collect(yuanbaoFixture(), { url: 'https://yuanbao.tencent.com/chat/abc' });
+  assert.strictEqual(run.run.platform, 'yuanbao');
+  assert.ok(run.run.search_evidence.indexOf('已搜索') >= 0);
+  assert.strictEqual(run.sources.length, 2);
+  assert.strictEqual(run.sources.map(s => s.cited_in_answer).join(','), '1,1');
+  assert.strictEqual(run.sources.map(s => s.citation_order).join(','), '1,2');
+});
+
+test('zai: one platform for both regional hosts', function () {
+  const a = collect(zaiFixture(), { url: 'https://chat.z.ai/c/abc' });
+  const b = collect(zaiFixture(), { url: 'https://zchat.z.ai/c/abc' });
+  assert.strictEqual(a.run.platform, 'zai');
+  assert.strictEqual(b.run.platform, 'zai');
+  assert.ok(a.run.search_evidence.indexOf('已查阅') >= 0);
+  assert.strictEqual(a.sources.length, 2);
+  assert.strictEqual(a.sources.filter(s => s.cited_in_answer).length, 1);
+});
+
 /* ------------------------------------------------------------------- runner */
 
 let failed = 0;

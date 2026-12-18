@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Packages the v1.8 userscript build as an unpacked Chrome extension.
+/* Packages the userscript build as an unpacked Chrome extension.
    Usage: npm run build && node build-extension.js
    Output: ./extension/  (manifest.json, content.js, icons) */
 
@@ -27,17 +27,28 @@ const banner =
   `// GENERATED from ai-source-scraper.user.js. Edit src/ and run \`npm run build && node build-extension.js\`.\n`;
 fs.writeFileSync(path.join(out, 'content.js'), banner + body + '\n');
 
+// Isolated-world bridge for cross-site custom framing storage. The panel
+// (MAIN world) cannot reach chrome.storage directly, so this relays it.
+const bridge = fs.readFileSync(path.join(root, 'src/extension-bridge.js'), 'utf8');
+fs.writeFileSync(path.join(out, 'storage-bridge.js'),
+  '/* GENERATED from src/extension-bridge.js. Edit src/ and rebuild. */\n' + bridge + '\n');
+
 const manifest = {
   manifest_version: 3,
-  name: 'AI Source Scraper (Claude / Gemini / ChatGPT / DeepSeek)',
+  name: 'AI Source Scraper (Claude / Gemini / ChatGPT / DeepSeek / Doubao / Qianwen / Yuanbao / Z.ai)',
   version,
-  description: 'Capture AI answers, citations and source metadata across Claude, Gemini, ChatGPT and DeepSeek for longitudinal source analysis.',
+  description: 'Capture AI answers, citations and source metadata across Claude, Gemini, ChatGPT, DeepSeek, Doubao, Qianwen, Yuanbao and Z.ai for longitudinal source analysis.',
   icons: { '16': 'icon16.png', '48': 'icon48.png', '128': 'icon128.png' },
   content_scripts: [{
     matches,
     js: ['content.js'],
     run_at: 'document_idle',
     world: 'MAIN'
+  }, {
+    matches,
+    js: ['storage-bridge.js'],
+    run_at: 'document_idle',
+    world: 'ISOLATED'
   }]
 };
 fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

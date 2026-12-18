@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "AI Source Scraper (Claude / Gemini / ChatGPT / DeepSeek)",
-  "version": "1.8.1",
-  "description": "Capture AI answers, citations and source metadata across Claude, Gemini, ChatGPT and DeepSeek for longitudinal source analysis.",
+  "name": "AI Source Scraper (Claude / Gemini / ChatGPT / DeepSeek / Doubao / Qianwen / Yuanbao / Z.ai)",
+  "version": "2.1.0",
+  "description": "Capture AI answers, citations and source metadata across Claude, Gemini, ChatGPT, DeepSeek, Doubao, Qianwen, Yuanbao and Z.ai for longitudinal source analysis.",
   "icons": {
     "16": "icon16.png",
     "48": "icon48.png",
@@ -15,13 +15,41 @@
         "https://gemini.google.com/*",
         "https://chatgpt.com/*",
         "https://chat.openai.com/*",
-        "https://chat.deepseek.com/*"
+        "https://chat.deepseek.com/*",
+        "https://www.doubao.com/*",
+        "https://doubao.com/*",
+        "https://www.qianwen.com/*",
+        "https://qianwen.com/*",
+        "https://yuanbao.tencent.com/*",
+        "https://chat.z.ai/*",
+        "https://zchat.z.ai/*"
       ],
       "js": [
         "content.js"
       ],
       "run_at": "document_idle",
       "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://chat.deepseek.com/*",
+        "https://www.doubao.com/*",
+        "https://doubao.com/*",
+        "https://www.qianwen.com/*",
+        "https://qianwen.com/*",
+        "https://yuanbao.tencent.com/*",
+        "https://chat.z.ai/*",
+        "https://zchat.z.ai/*"
+      ],
+      "js": [
+        "storage-bridge.js"
+      ],
+      "run_at": "document_idle",
+      "world": "ISOLATED"
     }
   ]
 }

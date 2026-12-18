@@ -4,7 +4,7 @@ AI Source Scraper is designed not only to collect cited web sources, but also to
 
 Each capture can therefore be read as both a source collection event and a documented research condition.
 
-> About this codebook: it documents the **modified v1.8.1 build** in this repository, based on the original *AI Source Scraper* by Janna Joceli Omena ([upstream](https://github.com/jannajoceli/ai-source-scraper), v1.7.0 baseline). See the [README](../README.md) for details.
+> About this codebook: it documents build **2.1.0** of the **AI Source Scraper 2.0** project line, an independent fork based on *AI Source Scraper* v1.7.0 by Janna Joceli Omena ([upstream](https://github.com/jannajoceli/ai-source-scraper)). This line keeps its own version sequence, separate from upstream releases. See the [README](../README.md) for details.
 
 ## Visual schema
 
@@ -25,7 +25,7 @@ flowchart TB
     A --> C["Comparative"]:::mode
 
     L --> LP["Prompt condition<br/>Isolated · Initial · Follow-up"]:::variable
-    C --> CF["Prompt framing<br/>Underspecified · Program · Anti-program · Ambiguous<br/>Casual · Serious · Clinical"]:::variable
+    C --> CF["Prompt framing<br/>Underspecified · Program · Anti-program · Ambiguous<br/>Custom"]:::variable
 
     LP --> S["Search condition<br/>AI search · Agentic AI search"]:::shared
     CF --> S
@@ -46,7 +46,7 @@ flowchart TB
 The schema foregrounds the primary methodological distinction between the two research designs:
 
 1. **Longitudinal** captures are organised through **Prompt condition**: Isolated, Initial, or Follow-up.
-2. **Comparative** captures are organised through **Prompt framing**: Underspecified, Program, Anti-program, Ambiguous, Casual, Serious, or Clinical.
+2. **Comparative** captures are organised through **Prompt framing**: Underspecified, Program, Anti-program, or Ambiguous, or a custom value.
 3. **Search condition** is shared across both designs: AI search or Agentic AI search.
 
 **AI fieldwork observations** are an optional annotation field that lets the researcher record what was noticed during data collection.
@@ -121,11 +121,10 @@ Prompt framing records how the prompt is positioned epistemically. The interface
 | **Program** | The prompt positively aligns with, supports, or advances a position, actor, claim, or perspective. | `program` |
 | **Anti-program** | The prompt contests, challenges, or positions itself against a position, actor, claim, or perspective. | `anti_program` |
 | **Ambiguous** | The prompt contains competing, unclear, or conflicting orientations, leaving more than one plausible interpretive direction. | `ambiguous` |
-| **Casual** | The prompt is phrased in an informal, everyday register, as in ordinary conversation. | `casual` |
-| **Serious** | The prompt is phrased in a formal, earnest register, without colloquial framing. | `serious` |
-| **Clinical** | The prompt is phrased in a detached, diagnostic register, framed as an assessment or examination. | `clinical` |
 
-The first four values describe how the prompt is positioned relative to a claim or actor. `casual`, `serious` and `clinical` describe its **register / tone** instead. They share the same `prompt_framing` field: use one group consistently within a comparison, and record the choice in your codebook.
+These values describe how the prompt is positioned relative to a claim or actor.
+
+Custom values can be entered through **Custom…** in the panel. The first entry is added to the dropdown on every supported platform: the unpacked extension stores it in `chrome.storage.local` through an isolated-world bridge, and the userscript stores it in Tampermonkey/Violentmonkey script storage. The value is written to `prompt_framing` as the plain string you typed. Custom values are not validated against the preset list, so define them in your codebook before comparing across captures.
 
 A useful methodological distinction:
 
@@ -156,24 +155,6 @@ The prompt explicitly orients the AI towards an oppositional or critical positio
 > Is this political programme a necessary reform or a threat to existing rights?
 
 The prompt introduces competing interpretive possibilities. The AI must negotiate, balance, or privilege one or more positions.
-
-#### Casual
-
-> What's the deal with this whole debate?
-
-The prompt uses an everyday, conversational register.
-
-#### Serious
-
-> Please provide a considered assessment of this debate.
-
-The prompt uses a formal, earnest register.
-
-#### Clinical
-
-> Assess the evidence base for the claims made in this debate.
-
-The prompt uses a detached, diagnostic register.
 
 ---
 
@@ -227,7 +208,7 @@ For example, changing from `ai_search` to `agentic_ai_search` changes the **sear
 
 ## Panel field order
 
-The v1.8 interface follows this sequence:
+The AI Source Scraper 2.0 interface follows this sequence:
 
 **Capture mode** (`Longitudinal` default | `Comparative`)  
 → **Session label**  
@@ -254,7 +235,7 @@ capture can be identified and audited without the original browser session:
 | `run_id` | unique id for the capture |
 | `run_index` | 1-based counter within the session (persisted; reset by *clear*) |
 | `capture_timestamp` / `capture_date` / `capture_time_local` | UTC ISO time, local date, local time with offset |
-| `platform` / `platform_label` | `claude`, `gemini`, `chatgpt`, `deepseek` |
+| `platform` / `platform_label` | `claude`, `gemini`, `chatgpt`, `deepseek`, `doubao`, `qianwen`, `yuanbao`, `zai` |
 | `page_url` / `page_title` | the conversation as captured |
 | `prompt_id` | from the field or parsed from the session label |
 | `prompt_framing`, `capture_mode`, `prompt_condition`, `search_condition` | the methodological conditions selected for this run |
@@ -330,7 +311,7 @@ search_condition:
 
 prompt_framing:
 'underspecified' | 'program' | 'anti_program' | 'ambiguous' |
-'casual' | 'serious' | 'clinical'
+any custom string
 ```
 
 ---
@@ -339,4 +320,4 @@ prompt_framing:
 
 **Original software:** Omena, J. J. (2026). *AI Source Scraper* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.20945556 — source: https://github.com/jannajoceli/ai-source-scraper
 
-**Modified version (v1.8.1):** Hou, S. (2026). *AI Source Scraper (modified version)* [Computer software]. https://github.com/SonghuaHou/ai-source-scraper-1.8.0 — based on the original software by Omena; the v1.8.x changes were made by the maintainer of this repository.
+**Independent fork (build 2.1.0):** Hou, S. (2026). *AI Source Scraper 2.0* [Computer software]. https://github.com/SonghuaHou/ai-source-scraper-2.0 — based on Omena's *AI Source Scraper* v1.7.0; this line keeps its own version sequence, separate from the upstream line.

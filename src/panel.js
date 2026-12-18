@@ -13,6 +13,117 @@
   var lastError = '';
   var sessionLabel = '';
 
+  /* Custom framing values are shared across all supported platforms.
+     Storage is chosen by environment, in priority order:
+       1. chrome.storage.local via an isolated-world bridge (unpacked extension)
+       2. GM_getValue / GM_setValue (Tampermonkey / Violentmonkey userscript)
+       3. localStorage (console builds and any fallback; per-site only)
+     Values are prefixed with 'custom:' inside the dropdown only; the prefix is
+     stripped before a value is written to a run, so exports are plain strings. */
+  var CUSTOM_FRAMINGS_KEY = 'aisc_custom_framings_v1';
+  var GM_KEY = 'aisc_custom_framings';
+  var CUSTOM_PREFIX = 'custom:';
+  var CUSTOM_MARK = '__custom__';
+  var PRESET_FRAMINGS = [
+    ['', '(not set)'], ['underspecified', 'Underspecified'], ['program', 'Program'],
+    ['anti_program', 'Anti-program'], ['ambiguous', 'Ambiguous']
+  ];
+
+  // In-memory authoritative copy, loaded at startup from the shared store.
+  var customFramings = [];
+
+  function validFramings(arr) {
+    return Array.isArray(arr) ? arr.filter(function (s) {
+      return typeof s === 'string' && s.trim();
+    }) : [];
+  }
+
+  var hasGM = (typeof GM_getValue === 'function' && typeof GM_setValue === 'function');
+
+  function loadCustomFramings(done) {
+    done = done || function () {};
+    // Userscript storage is synchronous; no bridge probe needed.
+    if (hasGM) { tryGMOrLocal(done); return; }
+    // 1) extension bridge: ask the isolated-world content script for the shared value.
+    if (typeof window.postMessage === 'function') {
+      var nonce = 'aisc-get-' + Math.random().toString(36).slice(2);
+      var timer = setTimeout(function () {
+        window.removeEventListener('message', onReply);
+        tryGMOrLocal(done);
+      }, 250);
+      function onReply(e) {
+        if (!e.data || e.data.__aiscStore !== 'reply' || e.data.nonce !== nonce) return;
+        clearTimeout(timer);
+        window.removeEventListener('message', onReply);
+        customFramings = validFramings(e.data.value);
+        done(customFramings);
+      }
+      window.addEventListener('message', onReply);
+      window.postMessage({ __aiscStore: 'get', nonce: nonce }, '*');
+      return;
+    }
+    tryGMOrLocal(done);
+  }
+
+  function tryGMOrLocal(done) {
+    // 2) userscript storage (shared across all @match sites for the same script)
+    if (hasGM) {
+      try {
+        customFramings = validFramings(GM_getValue(GM_KEY, []));
+        done(customFramings);
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    // 3) localStorage fallback
+    try {
+      customFramings = validFramings(JSON.parse(localStorage.getItem(CUSTOM_FRAMINGS_KEY) || '[]'));
+    } catch (e) { customFramings = []; }
+    done(customFramings);
+  }
+
+  function saveCustomFramings(list) {
+    customFramings = list;
+    // Always write locally as an immediate cache.
+    try { localStorage.setItem(CUSTOM_FRAMINGS_KEY, JSON.stringify(list)); } catch (e) {}
+    // Write to the shared stores as well.
+    if (typeof window.postMessage === 'function') {
+      window.postMessage({ __aiscStore: 'set', value: list }, '*');
+    }
+    if (hasGM) {
+      try { GM_setValue(GM_KEY, list); } catch (e) {}
+    }
+  }
+
+  function framingOptions() {
+    var opts = PRESET_FRAMINGS.slice();
+    customFramings.forEach(function (f) { opts.push([CUSTOM_PREFIX + f, f]); });
+    opts.push([CUSTOM_MARK, 'Custom\u2026']);
+    return opts;
+  }
+
+  function rebuildFramingSelect(selectValue) {
+    var sel = document.getElementById('ass-framing');
+    if (!sel) return;
+    sel.textContent = '';
+    framingOptions().forEach(function (o) {
+      var opt = el('option', { value: o[0], text: o[1] });
+      if (o[0] === selectValue || (o[0] === '' && !selectValue)) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function framingValue() {
+    var s = document.getElementById('ass-framing');
+    if (!s) return '';
+    var v = s.value;
+    if (v === CUSTOM_MARK) {
+      var c = document.getElementById('ass-framing-custom');
+      return (c && c.value || '').trim();
+    }
+    if (v.indexOf(CUSTOM_PREFIX) === 0) return v.slice(CUSTOM_PREFIX.length);
+    return v;
+  }
+
   var STYLE = [
     '#ai-source-scraper{position:fixed;bottom:16px;right:16px;z-index:2147483647;width:318px;',
     'font:12px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#1b1b22;',
@@ -114,7 +225,7 @@
     return {
       session_label: ($('ass-label') && $('ass-label').value || '').trim() || sessionLabel,
       prompt_id: ($('ass-prompt') && $('ass-prompt').value || '').trim(),
-      prompt_framing: $('ass-framing') ? $('ass-framing').value : '',
+      prompt_framing: framingValue(),
       capture_mode: $('ass-mode') ? $('ass-mode').value : 'longitudinal',
       prompt_condition: $('ass-condition') ? $('ass-condition').value : 'initial',
       search_condition: $('ass-search') ? $('ass-search').value : 'ai_search',
@@ -182,11 +293,14 @@
       row('Capture', select('ass-mode', [['longitudinal', 'Longitudinal'], ['comparative', 'Comparative']], 'longitudinal')),
       row('Label', el('input', { id: 'ass-label', placeholder: 'medium_m1_warm', type: 'text' })),
       row('Prompt ID', el('input', { id: 'ass-prompt', placeholder: 'p0 / m1 (optional)', type: 'text' })),
-      row('Framing', select('ass-framing', [
-        ['', '(not set)'], ['underspecified', 'Underspecified'], ['program', 'Program'],
-        ['anti_program', 'Anti-program'], ['ambiguous', 'Ambiguous'],
-        ['casual', 'Casual'], ['serious', 'Serious'], ['clinical', 'Clinical']
-      ], '')),
+      row('Framing', select('ass-framing', framingOptions(), '')),
+      el('div', { 'class': 'ass-row', id: 'ass-framing-custom-row', style: 'display:none' }, [
+        el('label', { text: 'Custom' }),
+        el('input', {
+          id: 'ass-framing-custom', type: 'text',
+          placeholder: 'type a framing value, saved locally'
+        })
+      ]),
       row('Prompt', select('ass-condition', [
         ['isolated', 'Isolated'], ['initial', 'Initial'], ['follow_up', 'Follow-up']
       ], 'initial')),
@@ -217,7 +331,44 @@
     });
     document.getElementById('ass-label').addEventListener('input', function (e) { sessionLabel = e.target.value; });
 
+    /* Custom framing: selecting "Custom\u2026" reveals an input. On commit the
+       value is saved to localStorage and inserted into the dropdown, so it is
+       available on subsequent visits without typing it again. */
+    var framingSel = document.getElementById('ass-framing');
+    var customRow = document.getElementById('ass-framing-custom-row');
+    var customInput = document.getElementById('ass-framing-custom');
+
+    function commitCustomFraming() {
+      var value = (customInput.value || '').trim();
+      if (!value) return;
+      var list = customFramings.slice();
+      var match = list.filter(function (x) { return x.toLowerCase() === value.toLowerCase(); })[0];
+      if (!match) {
+        list.push(value);
+        saveCustomFramings(list);
+      } else {
+        value = match;
+      }
+      rebuildFramingSelect(CUSTOM_PREFIX + value);
+      customRow.style.display = 'none';
+    }
+
+    framingSel.addEventListener('change', function () {
+      if (framingSel.value === CUSTOM_MARK) {
+        customRow.style.display = '';
+        customInput.value = '';
+        customInput.focus();
+      } else {
+        customRow.style.display = 'none';
+      }
+    });
+    customInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commitCustomFraming(); }
+    });
+    customInput.addEventListener('blur', commitCustomFraming);
+
     document.getElementById('ass-scan').addEventListener('click', async function () {
+      if (framingSel.value === CUSTOM_MARK) commitCustomFraming();
       await runScan(currentMeta());
     });
 
@@ -449,6 +600,21 @@
     setLabel: function (s) { sessionLabel = s; var i = document.getElementById('ass-label'); if (i) i.value = s; }
   };
 
-  if (document.body) buildUI();
-  else window.addEventListener('DOMContentLoaded', buildUI);
+  function start() {
+    buildUI();
+    // Shared values load asynchronously (extension bridge); refresh the dropdown
+    // once they arrive so one entry on any platform appears on all others.
+    loadCustomFramings(function () {
+      var sel = document.getElementById('ass-framing');
+      var keep = sel ? sel.value : '';
+      if (keep === CUSTOM_MARK) {
+        var typed = framingValue();
+        keep = typed ? CUSTOM_PREFIX + typed : '';
+      }
+      rebuildFramingSelect(keep);
+    });
+  }
+
+  if (document.body) start();
+  else window.addEventListener('DOMContentLoaded', start);
 })();

@@ -1,231 +1,229 @@
-<img width="2400" height="1392" alt="ai-source-scraper-logo_new" src="https://github.com/user-attachments/assets/d7092c60-0a9e-48a9-945b-3478a588aaf1" />
+# AI Source Scraper 2.0
 
-# AI Source Scraper
+Current build: **2.1.0**. This is an independent fork of Janna Joceli Omena's *AI Source Scraper* v1.7.0. It captures the full AI answer, visible citations and source metadata from eight chat platforms, then exports a unified research dataset with CSV, JSON and a plain-text verification report.
 
-Capture the **full AI answer**, every visible citation and its metadata — from **Claude, Gemini, ChatGPT and DeepSeek** — for longitudinal and comparative source-recurrence analysis (DMI26, *Agentic AI on the Web*).
+Each scan creates one **run**. A run contains platform, time, prompt metadata, the verbatim answer, citation order, source cards and an explicit extraction status. Runs can be merged across platforms without column surgery.
 
-Each capture is a **run**: platform, prompt ID, prompt framing, run number, capture time, the verbatim answer, every citation in reading order, every source card, and an explicit extraction status. Runs export to **CSV** and **JSON**, and a **verification view** puts the raw answer beside the extracted rows so you can check for missed or wrong sources.
+See [Research Design & Codebook](docs/RESEARCH-DESIGN.md) and [Quick Start](docs/QUICKSTART.md).
 
-See [Research Design & Codebook in docs/RESEARCH-DESIGN.md](docs/RESEARCH-DESIGN.md).
+## About this repository
 
-## About this repository — modified version
+This project uses its own version sequence. It starts at 2.0.0 and is currently at 2.1.0. It is based on upstream v1.7.0, not upstream v1.8. The two version lines are independent and their version numbers are not comparable.
 
-This repository is a **personal modified version** of the open-source *AI Source Scraper* created by **Janna Joceli Omena** ([upstream project](https://github.com/jannajoceli/ai-source-scraper)). It is based on the upstream **v1.7.0** release; the **v1.8.x** changes described here were made by **Songhua Hou ([@SonghuaHou](https://github.com/SonghuaHou))** and are **not** released or endorsed by the original author. The upstream MIT license and author credit are retained — see `LICENSE`.
+The fork is maintained by **Songhua Hou ([@SonghuaHou](https://github.com/SonghuaHou))**. It is not released or endorsed by the original author. The upstream MIT license and author credit are retained in `LICENSE`.
 
-Main modifications in this fork: DeepSeek support, a unified v2 run/source schema, full answer capture with citation-order tracking, extraction statuses, a manual verification view and report, and a rebuildable `src/` toolchain (`npm run build`, `npm test`) with a browser-extension build. See `CHANGELOG.md` for the full list. For issues specific to v1.8.x, please use this repository's issue tracker; for the original tool, refer to the upstream project.
+Repository: https://github.com/SonghuaHou/ai-source-scraper-2.0
 
-## What's new in v1.8
+## What this version does
 
-- **v1.8.1 — three more framing values**: `casual`, `serious` and `clinical` are now available in the **Framing** dropdown, in addition to `underspecified`, `program`, `anti_program` and `ambiguous`. They are stored in the same `prompt_framing` field; no schema change.
-- **DeepSeek support** — `.ds-markdown` answers, `.ds-markdown-cite` citation marks, the "Search Results" panel, Chinese/English search evidence ("已阅读 N 个网页", "Read N web pages").
-- **One unified schema** across all four platforms — the same run fields and source fields everywhere, so files merge cleanly.
-- **Full response capture** — the answer text (verbatim as displayed) plus sanitised HTML, stored per run.
-- **Citation order** — every source records whether it was cited *in the answer*, its marker numbers, and its order of first appearance; panel-only sources are flagged.
-- **Extraction status** — `ok`, `no_visible_sources`, `search_unavailable`, `extraction_failed`, with a human-readable detail.
-- **Manual verification** — side-by-side raw answer vs extracted sources, plus a downloadable verification report.
-- **Reliable export** — CSV keeps one row per source (and a row for every zero-source run), JSON keeps the structured run/response/sources objects.
+- **Eight platforms through one engine.** `src/core.js` holds the platform registry and extraction logic. The panel, userscript and console builds are thin adapters around the same engine.
+- **Unified v2 schema.** Every platform writes the same run fields and source fields. `source_origin`, `citation_order`, `marker_labels` and `panel_rank` preserve the distinction between sources cited in the answer and sources merely shown in the panel.
+- **Full answer capture.** The displayed answer text and sanitised HTML are stored per run, with character count and citation markers.
+- **Platform-aware source harvesting.** Each platform declares its answer root, source panel, source-card format and citation-marker format. Generic anchor and text fallbacks remain as safety nets.
+- **Extraction statuses.** `ok`, `no_visible_sources`, `search_unavailable` and `extraction_failed` are written to every run, so zero-source runs are not lost.
+- **Manual verification.** A side-by-side overlay shows the raw answer next to extracted sources, plus unresolved markers, panel-only sources and inferred URLs. A `.txt` report can be downloaded from the overlay.
+- **Custom framing shared across platforms.** Type a custom value once in **Framing > Custom…**. The unpacked extension stores it in `chrome.storage.local` through an isolated-world bridge; the userscript uses Tampermonkey or Violentmonkey script storage; console builds use a per-site `localStorage` fallback.
+- **Rebuildable distribution.** Edit `src/`, run `npm run build`, then `node build-extension.js`. Generated files are reproducible and tested with `npm test`.
 
-## Install — userscript (recommended here)
+## Supported platforms
 
-1. Install [Tampermonkey](https://www.tampermonkey.net/) or Violentmonkey.
-2. Dashboard → **+ New** → paste `ai-source-scraper.user.js` → save.
-3. Open one of: `claude.ai`, `gemini.google.com`, `chatgpt.com` / `chat.openai.com`, `chat.deepseek.com`.
+| Platform | `platform` value | Hosts | Panel / citation style |
+|---|---|---|---|
+| Claude | `claude` | `claude.ai` | Sources panel, inline citation controls |
+| Gemini | `gemini` | `gemini.google.com` | Sources panel, source footnotes |
+| ChatGPT | `chatgpt` | `chatgpt.com`, `chat.openai.com` | Sources panel, inline citations |
+| DeepSeek | `deepseek` | `chat.deepseek.com` | Search Results panel, `.ds-markdown-cite` marks |
+| Doubao | `doubao` | `www.doubao.com`, `doubao.com` | Search reference block, inline source chips with URLs |
+| Qianwen | `qianwen` | `www.qianwen.com`, `qianwen.com` | `参考来源` side panel, JSON-backed cards and source badges |
+| Yuanbao | `yuanbao` | `yuanbao.tencent.com` | `引用来源` panel, `data-url` cards and grouped numeric markers |
+| Z.ai | `zai` | `chat.z.ai`, `zchat.z.ai` | Inline answer links and `来源` side panel |
 
-The floating panel appears bottom-right. This package ships the userscript and two console builds; the browser-extension packaging is produced from the same engine (`src/core.js`).
+`chat.z.ai` and `zchat.z.ai` are one platform entry. The Z.ai adapter was verified with **GLM-5.3-Flash**.
 
-Thanks to Bernhard Rieder for the packaging suggestion 🦊
+All platforms require a logged-in session. The source panel must be open for panel-only sources to be captured.
 
-## No-install option — console version
+## Install — unpacked browser extension (recommended)
 
-Paste into the browser DevTools console (F12 → Console, or on Mac **Option+Cmd+J**); Chrome asks you to type `allow pasting` once.
+1. Download the extension package from the [latest release](https://github.com/SonghuaHou/ai-source-scraper-2.0/releases/latest) and unzip it.
+2. Keep the whole `extension/` folder intact. It contains `manifest.json`, `content.js`, `storage-bridge.js` and the icons. `storage-bridge.js` is required for shared custom framing values.
+3. In Chrome, Edge or Brave, open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and select the unzipped `extension/` folder.
+4. In Firefox, open `about:debugging` → **This Firefox** → **Load Temporary Add-on** and select `manifest.json`.
 
-**`ai-source-scraper-console-buffered.js`** — paste **once**, then capture as many prompts as you like in one thread. Every scan appends a run; export a merged CSV/JSON at the end. The session (including the run counter) is saved to `localStorage`.
+The floating panel appears bottom-right on every supported host. An unpacked extension remains installed until it is removed or the browser profile is reset; after a browser restart, reload it from the extensions page if needed.
+
+## Alternative install methods
+
+### Tampermonkey userscript
+
+`ai-source-scraper.user.js` is generated from the same engine. In Tampermonkey or Violentmonkey, create a new script, paste the file and save it. It requests `GM_getValue` and `GM_setValue` so custom framing values are shared across all supported sites. This is a fallback for setups where an unpacked extension is not available.
+
+### Console builds
+
+Paste a console build into DevTools (F12 → Console, or Option+Cmd+J on macOS). Chrome may ask you to type `allow pasting` once.
+
+`ai-source-scraper-console-buffered.js` is paste-once. It appends a run for every scan and keeps the session in `localStorage`.
 
 ```js
-// paste once, then per prompt (with the answer and sources panel open):
-aiSourceScraper('medium_p0_warm')                  // label = session_label
-aiSourceScraper.scan({                             // or pass full metadata
+aiSourceScraper('medium_p0_warm')          // session_label only
+
+aiSourceScraper.scan({                     // full metadata
   session_label: 'medium_m1_warm',
   prompt_id: 'm1',
-  prompt_framing: 'program'
+  prompt_framing: 'program',
+  capture_mode: 'comparative',
+  prompt_condition: 'follow_up',
+  search_condition: 'ai_search'
 })
-// end of thread:
-aiSourceScraper.csv(); aiSourceScraper.json(); aiSourceScraper.reportFile()
+
+aiSourceScraper.csv()
+aiSourceScraper.json()
+aiSourceScraper.reportFile()
 ```
 
-**`ai-source-scraper-console.js`** — one-shot: scans immediately and downloads CSV + JSON + a verification report for that run.
+`ai-source-scraper-console.js` is one-shot. It scans once, then downloads CSV, JSON and the verification report for that run.
 
-The label you pass is stored as `session_label` and, when it follows `{topic}_{prompt_id}_{thread_state}` (e.g. `medium_m1_warm`), is auto-split into `topic`, `prompt_id` and `thread_state`. Platform, run number and capture time are recorded automatically.
+## Workflow
 
-## Use it in 5 steps
+1. Open a response that searched the web on a supported platform.
+2. Open that platform's source panel. On Doubao, click the search-summary line; on Qianwen, click **N篇来源**; on Yuanbao, click **源**; on Z.ai, use the **来源** panel beside the answer.
+3. Set the run metadata in the floating panel: capture mode, label, prompt ID, framing, prompt condition, search condition and optional note.
+4. Click **Scan response & sources**. The scanner scrolls lazy panels and harvests sources on each tick. Let it finish.
+5. Click **Verify** to inspect the raw answer against extracted rows, then export **CSV** and **JSON**.
 
-1. Open a Claude / Gemini / ChatGPT / DeepSeek response that searched the web.
-2. **Open the Sources / Search Results panel** so the list is visible (it does not need to be scrolled — the tool scrolls it).
-3. Set the run metadata in the panel: capture mode, session label, prompt ID, prompt framing, prompt condition, search condition, optional fieldwork note.
-4. **Scan response & sources**. It scrolls the panel for a few seconds; watch the count climb. **Let it finish.**
-5. **Verify** (raw answer vs extracted rows), then export **CSV** / **JSON**.
+Custom framing values are entered through **Framing > Custom…**. Values are written to `prompt_framing` as plain strings and de-duplicated case-insensitively. Define custom values in your codebook before comparing captures.
 
-For the panel walk-through, see the **[Quick Start](docs/QUICKSTART.md)**.
+## Data model
 
-## Output schema (v2)
+### Run fields
 
-### Run level — one per capture
-
-| column | meaning |
+| Field | Meaning |
 |---|---|
-| `run_id` | unique id for this run (`cap_…`) |
-| `run_index` | 1-based run counter within the session (persisted, reset by *clear*) |
-| `capture_timestamp` | ISO 8601 UTC time of the scan |
-| `capture_date` | local calendar date |
-| `capture_time_local` | local time with UTC offset (e.g. `2026-11-26 22:10:03 UTC+0:00`) |
-| `platform`, `platform_label` | `claude` / `gemini` / `chatgpt` / `deepseek` |
-| `page_url`, `page_title` | the conversation |
-| `session_label`, `topic`, `prompt_id`, `thread_state` | your label and its parsed parts |
-| `capture_mode` | `longitudinal` / `comparative` |
-| `prompt_condition` | `isolated` / `initial` / `follow_up` |
-| `search_condition` | `ai_search` / `agentic_ai_search` |
-| `prompt_framing` | `underspecified` / `program` / `anti_program` / `ambiguous` / `casual` / `serious` / `clinical` |
-| `extraction_status` | see status table below |
-| `extraction_detail` | human-readable explanation of the status |
-| `answer_captured`, `answer_chars` | whether/how much answer text was captured |
-| `sources_count`, `answer_citation_count` | all sources vs sources cited in the answer |
-| `markers_in_answer`, `markers_unresolved` | citation markers found / markers that could not be mapped |
-| `search_evidence` | the matched search trace, e.g. `Read 6 web pages` |
-| `note` | optional fieldwork observation |
-| `user_agent` | browser/build context for reproducibility |
-| `answer_selector` | DOM selector that produced the answer (audit trail) |
+| `run_id`, `run_index` | Unique capture ID and 1-based session counter |
+| `capture_timestamp`, `capture_date`, `capture_time_local` | UTC ISO time, local date and local time with offset |
+| `platform`, `platform_label` | One of the eight platform IDs above |
+| `page_url`, `page_title` | The conversation page |
+| `session_label`, `topic`, `prompt_id`, `thread_state` | Researcher label and parsed parts |
+| `capture_mode` | `longitudinal` or `comparative` |
+| `prompt_condition` | `isolated`, `initial` or `follow_up` |
+| `search_condition` | `ai_search` or `agentic_ai_search` |
+| `prompt_framing` | Preset or custom string |
+| `extraction_status`, `extraction_detail` | Capture outcome and explanation |
+| `answer_captured`, `answer_chars`, `answer_selector` | Answer presence, length and the selector that found it |
+| `sources_count`, `answer_citation_count` | All sources vs cited sources |
+| `markers_in_answer`, `markers_unresolved` | Marker counts for audit |
+| `search_evidence` | Search trace such as `Read 6 web pages` or `已搜索1次资料` |
+| `note`, `user_agent` | Fieldwork note and build/browser context |
 
-### Source level — one row per source
+### Source fields
 
-| column | meaning |
+| Field | Meaning |
 |---|---|
-| `rank` | export order: cited sources first (by citation order), then panel-only |
-| `panel_rank` | position in the visible panel (1 = first card); marker N maps to panel N |
-| `citation_order` | order of first citation in the answer (blank if never cited) |
-| `cited_in_answer` | `1` / `0` |
-| `marker_labels` | the marker numbers that pointed at this source, e.g. `1,3` |
-| `source_origin` | `answer`, `panel`, or `answer+panel` |
-| `extraction_method` | `anchor`, `citation_mark`, `text_fallback` |
-| `url` | full URL as shown (tracking params kept for reference) |
-| `url_is_inferred` | `1` if only a domain was displayed and the URL was reconstructed — verify manually |
-| `clean_url` | URL with `utm_*` / click IDs stripped — use for grouping and recurrence |
-| `hostname`, `domain` | host, registrable domain |
-| `title` | headline shown on the card |
-| `description` | card snippet/description |
-| `favicon` | favicon image URL |
+| `rank` | Export order: cited sources first, then panel-only sources |
+| `panel_rank` | Position in the visible panel |
+| `citation_order` | Order of first citation in the answer, blank if never cited |
+| `cited_in_answer` | `1` or `0` |
+| `marker_labels` | Marker labels that pointed at this source |
+| `source_origin` | `answer`, `panel` or `answer+panel` |
+| `extraction_method` | `anchor`, `citation_mark`, `data_attr` or `text_fallback` |
+| `url`, `clean_url`, `url_is_inferred` | Displayed URL, cleaned URL and inference flag |
+| `hostname`, `domain` | Host and registrable domain |
+| `title`, `description`, `favicon` | Card metadata |
 
-`source_origin` reproduces the core analytic distinction: **what was cited in the answer (`answer`) vs everything consulted (`panel`)** — a direct read on selectivity.
+`source_origin` carries the main analytic distinction: what the answer cited versus what the interface made visible.
 
 ### Extraction status
 
-| status | meaning | what to do |
-|---|---|---|
-| `ok` | Sources were extracted (citations and/or panel cards); detail reports cited vs panel-only counts | usual case |
-| `no_visible_sources` | The search ran — a trace like "Read N web pages" was found — but no citations or source cards were rendered | Open the panel, wait for it to render, rescan |
-| `search_unavailable` | No search trace and no sources; the answer may not have searched, or search was off/unavailable | Record this condition (it is analytically meaningful) |
-| `extraction_failed` | No assistant answer found, or the scan threw an error | Check the page state; rescan; report a breakage |
+| Status | Meaning |
+|---|---|
+| `ok` | At least one citation or panel card was extracted |
+| `no_visible_sources` | Search evidence was found, but no source was rendered |
+| `search_unavailable` | No search evidence and no sources |
+| `extraction_failed` | No assistant answer found, or the scan threw an error |
 
-Status is written on every run row, so **zero-source runs are never silently lost** — CSV keeps one placeholder row per run.
+Every run keeps at least one CSV row, so zero-source conditions remain visible.
 
-## Manual verification
+## Verification and export
 
-Click **Verify** in the panel. The overlay shows:
+Click **Verify** in the floating panel. The overlay shows the raw answer on the left and extracted sources on the right, with citation order, marker labels, extraction method, panel position and snippet. The check line reports unresolved markers, panel-only sources and inferred URLs. **Download report (.txt)** saves the same comparison for an appendix or lab notebook.
 
-- **left:** the raw answer text, verbatim as displayed, including citation markers;
-- **right:** every extracted source with its domain, citation order, marker labels, extraction method, panel position and snippet;
-- **checks:** markers in the answer, unresolved markers, panel-only sources, inferred URLs;
-- **footer:** download the verification report (`.txt`) or copy it.
-
-The report is the same content in plain text, suitable for appendices or a lab notebook:
-
-```text
-AI SOURCE SCRAPER — VERIFICATION REPORT
-run_id: cap_…  |  platform: deepseek  |  run #2
-captured: 2026-11-26T22:10:03.000Z  (2026-11-26 22:10:03 UTC+0:00)
-status: ok — 6 sources (3 cited in answer, 3 panel-only)
-RAW RESPONSE — verbatim text as displayed
-…
-EXTRACTED SOURCES — 6 rows
-[1] bbc.co.uk   |   cited #1  |  markers 1  |  anchor
-…
-CHECKS — manual verification
-markers unresolved: none
-sources panel-only (never cited in the answer): 3
-```
-
-## DeepSeek specifics
-
-- Answers are read from `.ds-markdown`; the collapsible **thinking** panel (`.ds-think-content`) is excluded, so reasoning text does not pollute the response.
-- Citations are `.ds-markdown-cite` marks — whether they are `<a href>` wrappers (URL known) or bare numbered spans (URL resolved from the panel by **marker N → Nth card**).
-- The **Search Results** side panel supplies titles, domains and snippets. If its cards are not anchors (div + click handler), the engine falls back to parsing the visible card text and marks `extraction_method=text_fallback` and `url_is_inferred=1`.
-- Search evidence recognises `Read N web pages` and `已阅读 N 个网页` / `搜索到 N 个网页`, which is how the tool distinguishes *no visible sources* from *search unavailable*.
-- DeepSeek requires a logged-in session; the search toggle must be on for citations to exist.
-
-## Export
-
-**CSV** — flat, one row per source, run metadata repeated on every row. Runs with zero sources still get one row (source columns blank) so statuses survive. UTF-8, RFC-4180 quoting.
-
-**JSON** — structured and lossless:
+**CSV** is flat, one row per source, with run metadata repeated. **JSON** is structured:
 
 ```json
 {
   "schema": "ai-source-scraper/v2",
-  "generator": "AI Source Scraper 1.8.1",
-  "exported_at": "2026-11-26T22:12:00.000Z",
-  "run_count": 2,
+  "generator": "AI Source Scraper 2.1.0",
+  "exported_at": "2026-12-18T02:12:00.000Z",
+  "run_count": 1,
   "runs": [{
-    "run": { "run_id": "…", "platform": "deepseek", "run_index": 2, "…": "…" },
-    "response": { "text": "…", "html": "…", "citation_markers": [ … ] },
-    "sources": [ { "rank": 1, "url": "…", "…": "…" } ]
+    "run": { "run_id": "cap_…", "platform": "zai" },
+    "response": { "text": "…", "html": "…", "citation_markers": [] },
+    "sources": [{ "rank": 1, "url": "…", "source_origin": "answer" }]
   }]
 }
 ```
 
-Downloads go through a Blob; if a strict CSP blocks it, the CSV is copied to the clipboard and the JSON/CSV text remains available from `aiSourceScraper.csv()` / `.json()` in the console.
+Blob downloads are used when allowed. Under a strict CSP, CSV is copied to the clipboard and the text remains available from the console API.
 
 ## Console API
 
-`window.aiSourceScraper` (aliases `grab`, `ass`) exposes:
+`window.aiSourceScraper` has aliases `grab` and `ass`.
 
-| call | meaning |
+| Call | Meaning |
 |---|---|
-| `.scan(labelOrMeta, note?)` / `grab(label)` | scan and append a run |
-| `.status()` | buffer summary and status counts |
-| `.csv()` / `.json()` | download (and return) the whole session |
-| `.report(i?)` / `.reportFile(i?)` | verification report as text / as download |
-| `.runs()` / `.buffer` | structured runs / flat rows |
-| `.last` | last run |
-| `.clear()` | clear buffer and reset the run counter |
+| `.scan(labelOrMeta, note?)` | Scan and append a run |
+| `.status()` | Buffer summary and status counts |
+| `.csv()` / `.json()` | Download and return the merged session |
+| `.report(i?)` / `.reportFile(i?)` | Verification report as text or download |
+| `.runs()` / `.buffer` | Structured runs / flat rows |
+| `.last` | Last run |
+| `.clear()` | Clear buffer and reset run counter |
 
-## Repository
+## Repository layout
 
-- `src/core.js` — the shared engine: platform registry, extraction, citations, statuses, serializers.
-- `src/panel.js` — floating panel + manual-verification overlay (userscript only).
+- `src/core.js` — shared engine: platform registry, extraction, citations, statuses and serializers.
+- `src/panel.js` — floating panel and manual-verification overlay.
 - `src/console-buffered.js`, `src/console-oneshot.js` — console adapters.
-- `build.js` — assembles the three distributable files. **Edit `src/`, run `npm run build`.**
-- `tests/core.test.js` — jsdom fixtures for DeepSeek, ChatGPT, statuses, citations, text fallback, exports (`npm test`).
+- `src/extension-bridge.js` — isolated-world source for shared framing storage.
+- `build.js` — builds userscript and console files from `src/`.
+- `build-extension.js` — packages the userscript body into `extension/`.
+- `tests/core.test.js` — jsdom fixtures for all eight platforms and export/status branches.
+- `extension/` — generated unpacked extension: `manifest.json`, `content.js`, `storage-bridge.js` and icons.
 - `ai-source-scraper.user.js`, `ai-source-scraper-console-buffered.js`, `ai-source-scraper-console.js` — generated builds.
-- `docs/` — quick start and research design/codebook.
-- `assets/` — logo and icons.
+- `docs/` — Quick Start and Research Design.
 
-## Tuning
+Development commands:
 
-- `DENY_HOSTS` in `src/core.js` is the exclusion list. It is deliberately tight: real citations to `google.com` / `openai.com` / `anthropic.com` / `deepseek.com` are kept; only the platforms' own UI subdomains are dropped.
-- `PLATFORMS` is the registry. A new platform is one object: `hosts`, `answers`, `answerExclude`, `messages`, `marks`, `evidence`, `panelHints`. Then add it to `@match` in `build.js` (the metadata block) and rebuild.
-- Detection stays structure-based (repeating link rows + scrollable containers), not class-name-based, so redesigns are survivable; the registry selectors are the fast path, not the only path.
-- Run `npm test` after changing the engine — the fixtures cover DeepSeek's two citation layouts and the status branches.
+```bash
+npm install
+npm run build
+node build-extension.js
+npm test
+```
 
-## Honest limitations
+## Platform adapters
 
-- It reads the rendered DOM: the source panel must be **open** and rendered. If a scan returns 0, the panel is closed or still loading.
-- Auto-scroll works for lazy lists; on very long lists give it the full few seconds. Vertical-virtualised lists are harvested on every scroll tick, but a card that never renders cannot be captured.
-- Text fallback (no anchors in the panel) infers URLs from displayed domains; rows are flagged so they can be checked.
-- A strict Content-Security-Policy can block the Blob download; all builds fall back to the clipboard.
-- It captures the *displayed* source layer, not the model's internal query fan-out — that is not exposed in the DOM.
-- These interfaces change often. If a layout breaks, adjust the platform entry in `src/core.js`; the generic heuristics are the safety net.
+A platform is one entry in `PLATFORMS`. It can declare:
+
+- `hosts` and `messages`;
+- `answers` and `answerExclude`;
+- `marks` and `markAttrs` for citation markers;
+- `panels` and `panelLinks` for source panels;
+- `dataSources` for cards that expose URLs in attributes or JSON;
+- `evidence` patterns and `internalHosts`.
+
+The registry gives a fast path, while repeating-link, scroll-container and text fallbacks keep the tool usable after minor interface changes. Add the new host to `@match` in `build.js`, rebuild the extension and add a jsdom fixture before treating a platform as supported.
+
+## Limitations
+
+- The tool reads the rendered DOM. The source panel must be open and rendered.
+- Auto-scroll handles lazy lists, but a virtualised card that never renders cannot be captured.
+- Text fallback infers URLs from displayed domains and flags those rows.
+- Strict CSP may block Blob downloads; clipboard fallback is provided.
+- The tool captures the displayed source layer, not the model's internal query fan-out.
+- Interfaces change often. If extraction breaks, update the platform entry and add a fixture.
 
 ## Citation
 
 **Original software:** Omena, J. J. (2026). *AI Source Scraper* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.20945556 — upstream source: https://github.com/jannajoceli/ai-source-scraper
 
-**Modified version (v1.8.1):** Hou, S. (2026). *AI Source Scraper (modified version)* [Computer software]. https://github.com/SonghuaHou/ai-source-scraper-1.8.0 — based on the original software by Omena; the changes in v1.8.x were made by the maintainer of this repository.
+**Independent fork (build 2.1.0):** Hou, S. (2026). *AI Source Scraper 2.0* [Computer software]. https://github.com/SonghuaHou/ai-source-scraper-2.0 — based on Omena's *AI Source Scraper* v1.7.0; this fork keeps its own version sequence, separate from the upstream line.
