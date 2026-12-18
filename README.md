@@ -1,3 +1,5 @@
+English | [简体中文](README.zh-CN.md)
+
 # AI Source Scraper 2.0
 
 Current build: **2.1.0**. This is an independent fork of Janna Joceli Omena's *AI Source Scraper* v1.7.0. It captures the full AI answer, visible citations and source metadata from eight chat platforms, then exports a unified research dataset with CSV, JSON and a plain-text verification report.
